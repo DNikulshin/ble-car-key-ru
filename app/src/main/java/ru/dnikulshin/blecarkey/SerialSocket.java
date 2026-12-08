@@ -66,6 +66,7 @@ class SerialSocket extends BluetoothGattCallback {
     private final UUID preferredWriteUuid;
     private final UUID preferredNotifyUuid;
     private final boolean preferWriteResponse;
+    private final int requestedMtu;
 
     private SerialListener listener;
     private BluetoothDevice device;
@@ -86,6 +87,11 @@ class SerialSocket extends BluetoothGattCallback {
 
     SerialSocket(Context context, BluetoothDevice device,
                  UUID serviceUuid, UUID writeUuid, UUID notifyUuid, boolean writeResponse) {
+        this(context, device, serviceUuid, writeUuid, notifyUuid, writeResponse, MAX_MTU);
+    }
+
+    SerialSocket(Context context, BluetoothDevice device,
+                 UUID serviceUuid, UUID writeUuid, UUID notifyUuid, boolean writeResponse, int mtu) {
         if (context instanceof Activity)
             throw new InvalidParameterException("expected non UI context");
         this.context = context;
@@ -94,6 +100,7 @@ class SerialSocket extends BluetoothGattCallback {
         this.preferredWriteUuid = writeUuid;
         this.preferredNotifyUuid = notifyUuid;
         this.preferWriteResponse = writeResponse;
+        this.requestedMtu = mtu <= 0 ? MAX_MTU : mtu;
         writeBuffer = new ArrayList<>();
         pairingIntentFilter = new IntentFilter();
         pairingIntentFilter.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
@@ -211,7 +218,7 @@ class SerialSocket extends BluetoothGattCallback {
         discoveredServices = new ArrayList<>(gatt.getServices());
         if (!selectCharacteristics(gatt))
             return;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && gatt.requestMtu(MAX_MTU)) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && gatt.requestMtu(requestedMtu)) {
             return; // продолжение в onMtuChanged
         }
         finishConnect(gatt);

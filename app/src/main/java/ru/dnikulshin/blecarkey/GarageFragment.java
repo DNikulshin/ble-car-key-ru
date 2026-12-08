@@ -89,6 +89,10 @@ public class GarageFragment extends Fragment implements ServiceConnection, Seria
 
     private String pendingLabel;
     private byte[] pendingCommand;
+    /** Подкоманда FTK (SYSTEM_CTRL), ожидающая подключения; -1 — нет. */
+    private int pendingFtkCtrl = -1;
+    private FtkSession ftkSession;
+    private boolean ftkAuthenticated;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable timeoutRunnable;
@@ -132,10 +136,11 @@ public class GarageFragment extends Fragment implements ServiceConnection, Seria
         tvLog = view.findViewById(R.id.tv_log);
         tvLog.setMovementMethod(new ScrollingMovementMethod());
 
-        view.findViewById(R.id.btn_unlock).setOnClickListener(v -> runCommand(getString(R.string.btn_unlock), cmdOf(Command.UNLOCK)));
-        view.findViewById(R.id.btn_lock).setOnClickListener(v -> runCommand(getString(R.string.btn_lock), cmdOf(Command.LOCK)));
-        view.findViewById(R.id.btn_trunk).setOnClickListener(v -> runCommand(getString(R.string.btn_trunk), cmdOf(Command.TRUNK)));
-        view.findViewById(R.id.btn_find).setOnClickListener(v -> runCommand(getString(R.string.btn_find), cmdOf(Command.FIND)));
+        view.findViewById(R.id.btn_unlock).setOnClickListener(v -> onCommandButton(getString(R.string.btn_unlock), Command.UNLOCK));
+        view.findViewById(R.id.btn_lock).setOnClickListener(v -> onCommandButton(getString(R.string.btn_lock), Command.LOCK));
+        view.findViewById(R.id.btn_trunk).setOnClickListener(v -> onCommandButton(getString(R.string.btn_trunk), Command.TRUNK));
+        btnFind = view.findViewById(R.id.btn_find);
+        btnFind.setOnClickListener(v -> onCommandButton(btnFind.getText().toString(), Command.FIND));
 
         view.findViewById(R.id.btn_choose_car).setOnClickListener(v -> chooseCar());
         view.findViewById(R.id.btn_add_car).setOnClickListener(v -> addCar());
@@ -155,6 +160,46 @@ public class GarageFragment extends Fragment implements ServiceConnection, Seria
     }
 
     private enum Command {LOCK, UNLOCK, TRUNK, FIND}
+
+    private TextView btnFind;
+
+    /** Кнопка команды: для FTK-блока подкоманда задана протоколом, для UART — из профиля. */
+    private void onCommandButton(String label, Command command) {
+        CarProfile profile = store.selected();
+        if (profile == null) {
+            toast(getString(R.string.no_car_for_key));
+            addCar();
+            return;
+        }
+        if (!profile.hasAddress()) {
+            toast(getString(R.string.error_address_invalid));
+            editCar(profile);
+            return;
+        }
+        if (profile.isFtk()) {
+            final int ctrlKey;
+            switch (command) {
+                case UNLOCK: ctrlKey = FtkProtocol.CTRL_UNLOCK; break;
+                case LOCK: ctrlKey = FtkProtocol.CTRL_LOCK; break;
+                case TRUNK: ctrlKey = FtkProtocol.CTRL_TRUNK; break;
+                default: ctrlKey = FtkProtocol.CTRL_REMOTE_START; break;
+            }
+            withBluetoothPermission(() -> sendFtkCommand(profile, label, ctrlKey));
+            return;
+        }
+        runCommand(label, cmdOf(command));
+    }
+
+    private void sendFtkCommand(CarProfile profile, String label, int ctrlKey) {
+        if (state == State.READY && ftkAuthenticated && ftkSession != null
+                && connectedAddress != null && connectedAddress.equals(profile.address)) {
+            ftkSession.sendCarCommand(ctrlKey, label);
+            return;
+        }
+        pendingLabel = label;
+        pendingFtkCtrl = ctrlKey;
+        withService(() -> connect(profile));
+    }
 
     private String cmdOf(Command command) {
         CarProfile p = store.selected();
@@ -238,6 +283,10 @@ public class GarageFragment extends Fragment implements ServiceConnection, Seria
     @Override
     public void onCreateOptionsMenu(@NonNull Menu menu, @NonNull MenuInflater inflater) {
         inflater.inflate(R.menu.menu_garage, menu);
+        MenuItem probe = menu.findItem(R.id.menu_probe);
+        CarProfile current = store.selected();
+        if (probe != null)
+            probe.setVisible(current == null || !current.isFtk());
     }
 
     @Override
@@ -332,7 +381,8 @@ public class GarageFragment extends Fragment implements ServiceConnection, Seria
             BluetoothDevice device = adapter.getRemoteDevice(profile.address);
             socket = new SerialSocket(requireContext().getApplicationContext(), device,
                     profile.serviceUuidOrNull(), profile.writeUuidOrNull(),
-                    profile.notifyUuidOrNull(), profile.writeResponse);
+                    profile.notifyUuidOrNull(), profile.writeResponse,
+                    profile.isFtk() ? FtkProtocol.MTU : 0);
             connectedAddress = profile.address;
             ownsConnection = true;
             state = State.CONNECTING;
@@ -380,6 +430,12 @@ public class GarageFragment extends Fragment implements ServiceConnection, Seria
         ownsConnection = false;
         pendingCommand = null;
         pendingLabel = null;
+        pendingFtkCtrl = -1;
+        ftkAuthenticated = false;
+        if (ftkSession != null) {
+            ftkSession.close();
+            ftkSession = null;
+        }
         if (service != null && wasActive) {
             try {
                 service.disconnect();
@@ -438,6 +494,11 @@ public class GarageFragment extends Fragment implements ServiceConnection, Seria
         state = State.READY;
         cancelTimeout();
         CarProfile profile = store.selected();
+        if (profile != null && profile.isFtk()) {
+            startFtkSession(profile);
+            refreshUi();
+            return;
+        }
         String summary = socket != null ? socket.getConnectionSummary() : "";
         log("Подключено. " + summary);
         if (profile != null && CommandCodec.encode(profile.auth) != null && service != null) {
@@ -456,7 +517,54 @@ public class GarageFragment extends Fragment implements ServiceConnection, Seria
         refreshUi();
     }
 
+    private void startFtkSession(final CarProfile profile) {
+        ftkAuthenticated = false;
+        ftkSession = new FtkSession(handler, frame -> {
+            if (service == null)
+                throw new IllegalStateException("нет соединения");
+            service.write(frame);
+        }, store, profile, new FtkSession.Listener() {
+            @Override
+            public void onLog(String line) {
+                log(line);
+            }
+
+            @Override
+            public void onReady(String info) {
+                ftkAuthenticated = true;
+                status(info);
+                sendPending();
+            }
+
+            @Override
+            public void onCommandSent(String label) {
+                status("Отправлено: " + label);
+                CarProfile current = store.selected();
+                if (current == null || current.autoDisconnect)
+                    scheduleDisconnect();
+            }
+
+            @Override
+            public void onError(String message) {
+                status(message);
+                log("Ошибка FTK: " + message);
+                toast(message);
+                disconnect(null);
+            }
+        });
+        ftkSession.authenticate(null);
+    }
+
     private void sendPending() {
+        if (pendingFtkCtrl >= 0) {
+            int ctrl = pendingFtkCtrl;
+            String label = pendingLabel;
+            pendingFtkCtrl = -1;
+            pendingLabel = null;
+            if (ftkSession != null && ftkAuthenticated)
+                ftkSession.sendCarCommand(ctrl, label == null ? "команда" : label);
+            return;
+        }
         if (pendingCommand == null || service == null)
             return;
         byte[] command = pendingCommand;
@@ -495,6 +603,10 @@ public class GarageFragment extends Fragment implements ServiceConnection, Seria
     public void onSerialRead(byte[] data) {
         if (!isAdded())
             return;
+        if (ftkSession != null) {
+            ftkSession.onData(data);
+            return;
+        }
         log("← " + TextUtil.toHexString(data));
     }
 
@@ -523,8 +635,14 @@ public class GarageFragment extends Fragment implements ServiceConnection, Seria
             tvCarAddress.setText(R.string.car_none_hint);
         } else {
             tvCarName.setText(p.name);
-            tvCarAddress.setText(p.address + "  ·  " + shortUuid(p.writeUuid));
+            tvCarAddress.setText(p.address + "  ·  "
+                    + (p.isFtk() ? getString(R.string.transport_ftk_short) : shortUuid(p.writeUuid)));
         }
+        if (btnFind != null)
+            btnFind.setText(store.selected() != null && store.selected().isFtk()
+                    ? R.string.btn_remote_start : R.string.btn_find);
+        if (getActivity() != null)
+            getActivity().invalidateOptionsMenu();
         if (state == State.READY)
             tvConnection.setText(R.string.state_connected);
         else if (state == State.CONNECTING)

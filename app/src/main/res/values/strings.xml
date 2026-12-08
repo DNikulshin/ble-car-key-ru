@@ -8,6 +8,7 @@
     <string name="btn_lock">Закрыть</string>
     <string name="btn_trunk">Багажник</string>
     <string name="btn_find">Поиск</string>
+    <string name="btn_remote_start">Автозапуск</string>
     <string name="btn_choose_car">Мой авто</string>
     <string name="btn_add_car">Добавить авто</string>
     <string name="btn_keys">Ключ доступа</string>
@@ -44,6 +45,19 @@
     <string name="field_hint">Команды: hex-байты («AA 01 01 55») или текст («OPEN»). Короткие UUID вида FFE0 тоже принимаются.</string>
     <string name="opt_auto_disconnect">Отключаться после команды</string>
     <string name="opt_write_response">Запись с подтверждением (WRITE)</string>
+    <string name="opt_ftk">FTK-блок (redriverbear / «SMART BT Control»): UUID и команды заданы протоколом</string>
+    <string name="field_device_key">Ключ блока (16 байт hex, необязательно)</string>
+    <string name="ftk_derive">Ключ из пароля официального приложения</string>
+    <string name="ftk_derive_title">Ключ блока из пароля официального приложения</string>
+    <string name="ftk_derive_message">Официальное приложение делает ключ как AES-128-ECB(пароль, серийный номер). Если блок привязан к нему, а пароль известен, ключ можно посчитать здесь и забрать блок себе без отвязки.</string>
+    <string name="ftk_derive_password">Пароль официального приложения</string>
+    <string name="ftk_derive_serial">Серийный номер блока (AA:BB:CC:DD:EE:FF)</string>
+    <string name="ftk_derive_done">Ключ посчитан: %1$s</string>
+    <string name="ftk_derive_error">Не удалось посчитать ключ: %1$s</string>
+    <string name="ftk_box">FTK-блок</string>
+    <string name="ftk_serial">серийник</string>
+    <string name="transport_ftk_short">FTK-протокол</string>
+    <string name="ftk_bound_other">Блок привязан к другому приложению</string>
     <string name="action_save">Сохранить</string>
     <string name="action_cancel">Отмена</string>
     <string name="action_delete">Удалить</string>
@@ -54,6 +68,7 @@
     <string name="error_name_required">Введите название</string>
     <string name="error_uuid_invalid">UUID сервиса и характеристики записи должны быть валидными</string>
     <string name="error_address_invalid">MAC-адрес должен быть в формате AA:BB:CC:DD:EE:FF</string>
+    <string name="error_device_key_invalid">Ключ блока — это 16 байт в hex (32 символа)</string>
 
     <!-- Ключ доступа -->
     <string name="key_title">Ключ доступа</string>

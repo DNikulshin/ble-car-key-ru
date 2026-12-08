@@ -168,6 +168,38 @@
             android:maxLines="1" />
 
         <CheckBox
+            android:id="@+id/cb_ftk"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/opt_ftk"
+            android:textSize="13sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/field_device_key"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/et_device_key"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:inputType="textNoSuggestions"
+            android:maxLines="1"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btn_derive_key"
+            style="@style/SecondaryButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/ftk_derive" />
+
+        <CheckBox
             android:id="@+id/cb_auto_disconnect"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

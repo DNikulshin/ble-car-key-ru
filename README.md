@@ -44,6 +44,10 @@
   `FFE1` у сервиса `FFE0`, затем nRF UART, затем первую writable-характеристику.
 - **Поиск сразу двух типов:** сканирование идёт по BLE и по классическому Bluetooth
   одновременно; в списке видны тип устройства (`BLE` / `Classic`) и уровень сигнала.
+- **Протокол FTK (redriverbear):** блоки, которые продаются с приложением «SMART BT Control»
+  (в том числе Takara APP/402), распознаются по рекламе и поддерживаются «из коробки»:
+  автоматическое сопряжение по AES-128, команды «Открыть», «Закрыть», «Багажник»,
+  «Автозапуск». Подробности — [docs/ftk.md](docs/ftk.md).
 
 ## Установка
 
@@ -159,6 +163,8 @@ docker run --rm -u 1001:1001 -v "$PWD":/work -w /work \
 | `res/values/strings.xml` | весь интерфейс по-русски (язык по умолчанию — русский) |
 | `app/build.gradle` | `applicationId ru.dnikulshin.blecarkey`, `versionCode 11`, `versionName 0.9.2`, подпись релиза |
 | `tools/parse_btsnoop.py` | разбор Bluetooth HCI-лога: UUID сервисов, записи в характеристики (команды) |
+| `FtkProtocol.java`, `FtkSession.java` | протокол FTK (кадры, AES-128, сопряжение, команды) — перенос из [BtCarKey](https://github.com/simoneluconi/BtCarKey), GPL-3.0 |
+| `tools/ftk-selftest` | самопроверка протокола без телефона и блока (обычный JDK) |
 
 BLE-стек (`SerialService`, очередь записи, MTU, foreground-уведомление) и терминал —
 из апстрима; спасибо Kai Morich.
@@ -167,3 +173,7 @@ BLE-стек (`SerialService`, очередь записи, MTU, foreground-ув
 
 GPL-3.0, см. [LICENSE.txt](LICENSE.txt). Copyright (C) Kai Morich и участники апстрима;
 изменения форка — DNikulshin.
+
+Протокол FTK и его реализация в `FtkProtocol`/`FtkSession` перенесены из
+[BtCarKey](https://github.com/simoneluconi/BtCarKey) — Copyright (C) Simone Luconi, GPL-3.0.
+Протокол восстановлен автором BtCarKey по трафику официального приложения; см. `docs/ftk.md`.

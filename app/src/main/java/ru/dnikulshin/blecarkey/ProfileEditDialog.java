@@ -4,8 +4,10 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.fragment.app.Fragment;
@@ -37,6 +39,8 @@ final class ProfileEditDialog {
         final EditText etFind = view.findViewById(R.id.et_find);
         final CheckBox cbAuto = view.findViewById(R.id.cb_auto_disconnect);
         final CheckBox cbResponse = view.findViewById(R.id.cb_write_response);
+        final CheckBox cbFtk = view.findViewById(R.id.cb_ftk);
+        final EditText etDeviceKey = view.findViewById(R.id.et_device_key);
 
         etName.setText(profile.name);
         etAddress.setText(profile.address);
@@ -50,6 +54,24 @@ final class ProfileEditDialog {
         etFind.setText(profile.cmdFind);
         cbAuto.setChecked(profile.autoDisconnect);
         cbResponse.setChecked(profile.writeResponse);
+        cbFtk.setChecked(profile.isFtk());
+        etDeviceKey.setText(profile.deviceKey);
+
+        // FTK-блок: UUID фиксированы протоколом, команды-байты не нужны
+        cbFtk.setOnCheckedChangeListener((button, checked) -> {
+            if (checked) {
+                etService.setText(FtkProtocol.SERVICE.toString());
+                etWrite.setText(FtkProtocol.DATA.toString());
+                etNotify.setText(FtkProtocol.DATA.toString());
+            } else if (FtkProtocol.SERVICE.toString().equals(etService.getText().toString().trim())) {
+                etService.setText(CarProfile.DEFAULT_SERVICE);
+                etWrite.setText(CarProfile.DEFAULT_WRITE);
+                etNotify.setText("");
+            }
+        });
+
+        Button deriveKey = view.findViewById(R.id.btn_derive_key);
+        deriveKey.setOnClickListener(v -> showDeriveKeyDialog(context, etDeviceKey));
 
         final AlertDialog dialog = new AlertDialog.Builder(context)
                 .setTitle(R.string.profile_title)
@@ -89,6 +111,12 @@ final class ProfileEditDialog {
                 profile.cmdFind = etFind.getText().toString().trim();
                 profile.autoDisconnect = cbAuto.isChecked();
                 profile.writeResponse = cbResponse.isChecked();
+                profile.transport = cbFtk.isChecked() ? FtkProtocol.TRANSPORT_FTK : FtkProtocol.TRANSPORT_UART;
+                profile.deviceKey = etDeviceKey.getText().toString().trim().replace(" ", "");
+                if (!profile.deviceKey.isEmpty() && profile.deviceKeyOrNull() == null) {
+                    Toast.makeText(context, R.string.error_device_key_invalid, Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 new ProfileStore(context).save(profile);
                 if (onChanged != null)
                     onChanged.run();
@@ -110,5 +138,45 @@ final class ProfileEditDialog {
         });
 
         dialog.show();
+    }
+
+    /** Ключ официального приложения: AES-128-ECB(пароль, серийный номер). */
+    private static void showDeriveKeyDialog(Context context, final EditText target) {
+        LinearLayout layout = new LinearLayout(context);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (20 * context.getResources().getDisplayMetrics().density);
+        layout.setPadding(pad, pad / 2, pad, 0);
+
+        final EditText password = new EditText(context);
+        password.setHint(R.string.ftk_derive_password);
+        password.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        layout.addView(password);
+
+        final EditText serial = new EditText(context);
+        serial.setHint(R.string.ftk_derive_serial);
+        serial.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        layout.addView(serial);
+
+        new AlertDialog.Builder(context)
+                .setTitle(R.string.ftk_derive_title)
+                .setMessage(R.string.ftk_derive_message)
+                .setView(layout)
+                .setPositiveButton(R.string.action_save, (dialog, which) -> {
+                    try {
+                        byte[] key = FtkProtocol.deriveVendorKey(
+                                password.getText().toString(), serial.getText().toString());
+                        String hex = FtkProtocol.hex(key);
+                        target.setText(hex);
+                        Toast.makeText(context, context.getString(R.string.ftk_derive_done, hex),
+                                Toast.LENGTH_LONG).show();
+                    } catch (Exception e) {
+                        Toast.makeText(context, context.getString(R.string.ftk_derive_error,
+                                String.valueOf(e.getMessage())), Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
     }
 }

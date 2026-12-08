@@ -29,6 +29,8 @@ public class BluetoothUtil {
         String name;
         int rssi = Integer.MIN_VALUE;
         int deviceType = BluetoothDevice.DEVICE_TYPE_UNKNOWN;
+        /** Серийный номер FTK-блока из Manufacturer Specific Data (company id 0xF715), иначе null. */
+        String ftkSerial;
 
         @SuppressLint("MissingPermission")
         public Device(BluetoothDevice device) {

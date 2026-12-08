@@ -67,7 +67,7 @@ public class DevicesFragment extends ListFragment {
             public void onScanResult(int callbackType, ScanResult result) {
                 BluetoothDevice device = result.getDevice();
                 if (device != null && getActivity() != null)
-                    updateScan(device, result.getRssi());
+                    updateScan(device, result.getRssi(), ftkSerialOf(result));
             }
 
             @Override
@@ -85,7 +85,7 @@ public class DevicesFragment extends ListFragment {
                     BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
                     short rssi = intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE);
                     if (device != null && getActivity() != null)
-                        getActivity().runOnUiThread(() -> updateScan(device, rssi));
+                        getActivity().runOnUiThread(() -> updateScan(device, rssi, null));
                 }
                 if (BluetoothAdapter.ACTION_DISCOVERY_FINISHED.equals(intent.getAction())) {
                     // классический поиск завершился сам — BLE-скан продолжает работать до таймера
@@ -133,10 +133,14 @@ public class DevicesFragment extends ListFragment {
                 TextView text1 = view.findViewById(R.id.text1);
                 TextView text2 = view.findViewById(R.id.text2);
                 String deviceName = device.getName();
+                boolean ftk = device.ftkSerial != null;
                 if (deviceName == null || deviceName.isEmpty())
-                    deviceName = getString(R.string.devices_unnamed);
-                text1.setText(deviceName);
-                StringBuilder details = new StringBuilder(device.getDevice().getAddress());
+                    deviceName = ftk ? getString(R.string.ftk_box) : getString(R.string.devices_unnamed);
+                text1.setText(ftk ? getString(R.string.ftk_box) + " · " + deviceName : deviceName);
+                StringBuilder details = new StringBuilder();
+                if (ftk)
+                    details.append(getString(R.string.ftk_serial)).append(' ').append(device.ftkSerial).append("  ·  ");
+                details.append(device.getDevice().getAddress());
                 if (device.getDeviceType() == BluetoothDevice.DEVICE_TYPE_CLASSIC)
                     details.append("  ·  Classic");
                 else if (device.getDeviceType() == BluetoothDevice.DEVICE_TYPE_LE
@@ -279,8 +283,23 @@ public class DevicesFragment extends ListFragment {
         stopHandler.postDelayed(stopCallback, SCAN_PERIOD);
     }
 
+    /** Серийный номер FTK-блока из Manufacturer Specific Data, если он там есть. */
+    private static String ftkSerialOf(ScanResult result) {
+        try {
+            android.bluetooth.le.ScanRecord record = result.getScanRecord();
+            if (record == null)
+                return null;
+            byte[] data = record.getManufacturerSpecificData(FtkProtocol.COMPANY_ID);
+            if (data == null || data.length < 6)
+                return null;
+            return FtkProtocol.serial(data, 0);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     @SuppressLint("MissingPermission")
-    private void updateScan(BluetoothDevice device, int rssi) {
+    private void updateScan(BluetoothDevice device, int rssi, String ftkSerial) {
         if (!scanning)
             return;
         String address = device.getAddress();
@@ -298,11 +317,14 @@ public class DevicesFragment extends ListFragment {
                 if (existing.deviceType == BluetoothDevice.DEVICE_TYPE_UNKNOWN
                         && device.getType() != BluetoothDevice.DEVICE_TYPE_UNKNOWN)
                     existing.deviceType = device.getType();
+                if (existing.ftkSerial == null && ftkSerial != null)
+                    existing.ftkSerial = ftkSerial;
                 listAdapter.notifyDataSetChanged();
                 return;
             }
         }
         BluetoothUtil.Device item = new BluetoothUtil.Device(device, rssi);
+        item.ftkSerial = ftkSerial;
         int pos = 0;
         while (pos < listItems.size() && listItems.get(pos).compareTo(item) < 0)
             pos++;
@@ -341,8 +363,9 @@ public class DevicesFragment extends ListFragment {
         stopScan();
         final BluetoothUtil.Device device = listItems.get(position - 1);
         @SuppressLint("MissingPermission") final String address = device.getDevice().getAddress();
-        String suggested = device.getName() != null && !device.getName().isEmpty()
-                ? device.getName() : address;
+        String suggested = device.ftkSerial != null
+                ? getString(R.string.ftk_box) + " " + device.ftkSerial
+                : device.getName() != null && !device.getName().isEmpty() ? device.getName() : address;
 
         final EditText editText = new EditText(requireContext());
         editText.setHint(R.string.add_car_name);
@@ -355,7 +378,9 @@ public class DevicesFragment extends ListFragment {
                 .setView(editText)
                 .setPositiveButton(R.string.action_save, (dialog, which) -> {
                     String name = editText.getText().toString().trim();
-                    CarProfile profile = CarProfile.createDefault(address, name);
+                    CarProfile profile = device.ftkSerial != null
+                            ? CarProfile.createFtk(address, name)
+                            : CarProfile.createDefault(address, name);
                     ProfileStore store = new ProfileStore(requireContext());
                     store.save(profile);
                     store.select(profile.id);

@@ -19,6 +19,8 @@ public class CarProfile {
 
     public String id;
     public String name;
+    /** Тип протокола: "uart" (FFE0/FFE1, типовые hex-команды) или "ftk" (блоки redriverbear). */
+    public String transport = FtkProtocol.TRANSPORT_UART;
     public String address;
     public String serviceUuid;
     public String writeUuid;
@@ -32,6 +34,8 @@ public class CarProfile {
     public boolean autoDisconnect = true;
     /** Использовать запись с подтверждением (WRITE) вместо WRITE_NO_RESPONSE. */
     public boolean writeResponse = false;
+    /** Ключ FTK-блока (16 байт в hex); нужен только для протокола ftk. */
+    public String deviceKey = "";
 
     public CarProfile() {
     }
@@ -54,6 +58,31 @@ public class CarProfile {
         p.cmdFind = "AA 01 04 55";
         p.autoDisconnect = true;
         p.writeResponse = false;
+        return p;
+    }
+
+    public boolean isFtk() {
+        return FtkProtocol.TRANSPORT_FTK.equals(transport);
+    }
+
+    /** 16-байтовый ключ блока или null. */
+    public byte[] deviceKeyOrNull() {
+        byte[] key = FtkProtocol.unhex(deviceKey);
+        return key != null && key.length == FtkProtocol.KEY_SIZE ? key : null;
+    }
+
+    /** Профиль для FTK-блока (redriverbear/FTK): UUID фиксированы, команды заданы протоколом. */
+    public static CarProfile createFtk(String address, String name) {
+        CarProfile p = createDefault(address, name);
+        p.transport = FtkProtocol.TRANSPORT_FTK;
+        p.serviceUuid = FtkProtocol.SERVICE.toString();
+        p.writeUuid = FtkProtocol.DATA.toString();
+        p.notifyUuid = FtkProtocol.DATA.toString();
+        p.writeResponse = false;
+        p.cmdLock = "";
+        p.cmdUnlock = "";
+        p.cmdTrunk = "";
+        p.cmdFind = "";
         return p;
     }
 
@@ -104,6 +133,8 @@ public class CarProfile {
         p.cmdFind = cmdFind;
         p.autoDisconnect = autoDisconnect;
         p.writeResponse = writeResponse;
+        p.transport = transport;
+        p.deviceKey = deviceKey;
         return p;
     }
 
@@ -122,6 +153,8 @@ public class CarProfile {
         o.put("find", safe(cmdFind));
         o.put("autoDisconnect", autoDisconnect);
         o.put("writeResponse", writeResponse);
+        o.put("transport", safe(transport));
+        o.put("deviceKey", safe(deviceKey));
         return o;
     }
 
@@ -140,6 +173,8 @@ public class CarProfile {
         p.cmdFind = o.optString("find", "");
         p.autoDisconnect = o.optBoolean("autoDisconnect", true);
         p.writeResponse = o.optBoolean("writeResponse", false);
+        p.transport = o.optString("transport", FtkProtocol.TRANSPORT_UART);
+        p.deviceKey = o.optString("deviceKey", "");
         return p;
     }
 

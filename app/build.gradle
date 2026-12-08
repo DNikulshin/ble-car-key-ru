@@ -11,8 +11,8 @@ android {
         vectorDrawables.useSupportLibrary true
 
         applicationId "ru.dnikulshin.blecarkey"
-        versionCode 11
-        versionName "0.9.2"
+        versionCode 12
+        versionName "0.10"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
