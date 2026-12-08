@@ -1,15 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Simple BLE Terminal</string>
-    <string name="devices">Bluetooth LE Devices</string>
+    <string name="app_name">Автоключ BLE</string>
+    <string name="notification_disconnect">Отключить</string>
 
-    <string name="bluetooth_permission_title">Bluetooth permission</string>
-    <string name="bluetooth_permission_grant">Bluetooth permission is required by this App. Please grant in next dialog.</string>
-    <string name="bluetooth_permission_denied">Bluetooth permission was permanently denied. You have to enable permission \"%s\" in App settings.</string>
+    <!-- Экран гаража -->
+    <string name="btn_unlock">Открыть</string>
+    <string name="btn_lock">Закрыть</string>
+    <string name="btn_trunk">Багажник</string>
+    <string name="btn_find">Поиск</string>
+    <string name="btn_choose_car">Мой авто</string>
+    <string name="btn_add_car">Добавить авто</string>
+    <string name="btn_keys">Ключ доступа</string>
+    <string name="btn_terminal">Терминал</string>
+    <string name="btn_edit_car">Настройки авто</string>
+    <string name="car_none">Авто не добавлено</string>
+    <string name="car_none_hint">Нажмите «Добавить авто» и выберите BLE-модуль замка</string>
+    <string name="state_disconnected">○ Не подключено</string>
+    <string name="state_connecting">… Подключение</string>
+    <string name="state_connected">● Подключено</string>
+    <string name="hint_single_connection">Блок замка принимает только одно подключение. Если машина не отвечает, закройте приложение на другом телефоне.</string>
+    <string name="log_title">Журнал</string>
 
-    <string name="location_permission_title">Location permission</string>
-    <string name="location_permission_grant">This app does not use location information, but scanning for Bluetooth LE devices requires this permission. Please grant in next dialog.</string>
-    <string name="location_permission_denied">As location permission has not been granted, this app cannot scan for Bluetooth LE devices.</string>
+    <string name="menu_add_car">Добавить авто</string>
+    <string name="menu_edit_car">Настройки авто</string>
+    <string name="menu_share_key">Поделиться ключом</string>
+    <string name="menu_import_key">Импорт ключа</string>
+    <string name="menu_terminal">Терминал</string>
+    <string name="menu_about">О приложении</string>
 
-    <string name="pairing_request">PAIRING requested\n-> Perform pairing steps. Connect again</string>
+    <!-- Настройки профиля -->
+    <string name="profile_title">Настройки автомобиля</string>
+    <string name="field_name">Название</string>
+    <string name="field_address">MAC-адрес модуля</string>
+    <string name="field_service">UUID сервиса</string>
+    <string name="field_write">UUID характеристики записи</string>
+    <string name="field_notify">UUID характеристики уведомлений (необязательно)</string>
+    <string name="field_auth">Пакет авторизации (необязательно)</string>
+    <string name="field_lock">Команда «Закрыть»</string>
+    <string name="field_unlock">Команда «Открыть»</string>
+    <string name="field_trunk">Команда «Багажник»</string>
+    <string name="field_find">Команда «Поиск»</string>
+    <string name="field_hint">Команды: hex-байты («AA 01 01 55») или текст («OPEN»). Короткие UUID вида FFE0 тоже принимаются.</string>
+    <string name="opt_auto_disconnect">Отключаться после команды</string>
+    <string name="opt_write_response">Запись с подтверждением (WRITE)</string>
+    <string name="action_save">Сохранить</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_delete">Удалить</string>
+    <string name="action_close">Закрыть</string>
+    <string name="action_settings">Настройки</string>
+    <string name="delete_title">Удалить авто?</string>
+    <string name="delete_message">Профиль и его команды будут удалены с этого телефона.</string>
+    <string name="error_name_required">Введите название</string>
+    <string name="error_uuid_invalid">UUID сервиса и характеристики записи должны быть валидными</string>
+    <string name="error_address_invalid">MAC-адрес должен быть в формате AA:BB:CC:DD:EE:FF</string>
 
+    <!-- Ключ доступа -->
+    <string name="key_title">Ключ доступа</string>
+    <string name="key_share">Передать</string>
+    <string name="key_copy">Копировать</string>
+    <string name="key_import">Импорт</string>
+    <string name="key_import_title">Импорт ключа</string>
+    <string name="key_import_hint">Вставьте строку ключа BLCK1:… из сообщения</string>
+    <string name="key_paste">Вставить</string>
+    <string name="key_copied">Ключ скопирован</string>
+    <string name="key_imported">Ключ добавлен: %1$s</string>
+    <string name="key_invalid">Не удалось прочитать ключ: %1$s</string>
+    <string name="share_chooser">Передать ключ на другое устройство</string>
+    <string name="share_text">Ключ от «%1$s»\n%2$s\n\nОткройте «Автоключ BLE» → «Импорт ключа» на другом телефоне и вставьте эту строку.</string>
+    <string name="no_car_for_key">Сначала добавьте авто</string>
+
+    <!-- Список устройств -->
+    <string name="devices">Устройства Bluetooth LE</string>
+    <string name="devices_hint">Включите питание блока замка и нажмите «Сканировать»</string>
+    <string name="devices_scan">Сканировать</string>
+    <string name="devices_stop">Стоп</string>
+    <string name="devices_bt_settings">Настройки Bluetooth</string>
+    <string name="devices_unnamed">Без имени</string>
+    <string name="devices_scanning">Идёт поиск…</string>
+    <string name="devices_none_found">Устройства не найдены</string>
+    <string name="devices_initializing">Инициализация…</string>
+    <string name="devices_bluetooth_off">Bluetooth выключен</string>
+    <string name="devices_ble_unsupported">Bluetooth LE не поддерживается</string>
+    <string name="devices_scan_hint">Нажмите «Сканировать» для поиска</string>
+    <string name="add_car_title">Новое авто</string>
+    <string name="add_car_name">Название автомобиля</string>
+    <string name="add_car_done">Добавлено: %1$s</string>
+
+    <!-- Разрешения -->
+    <string name="bluetooth_permission_title">Разрешение Bluetooth</string>
+    <string name="bluetooth_permission_grant">Приложению нужен доступ к Bluetooth, чтобы находить и подключать модуль замка.</string>
+    <string name="bluetooth_permission_denied">Доступ к Bluetooth запрещён. Включите разрешение «%s» в настройках приложения.</string>
+    <string name="location_permission_title">Разрешение на геолокацию</string>
+    <string name="location_permission_grant">Приложение не использует геоданные, но на Android 11 и ниже поиск Bluetooth LE требует это разрешение.</string>
+    <string name="location_permission_denied">Без разрешения на геолокацию поиск Bluetooth LE невозможен.</string>
+    <string name="pairing_request">Запрошено сопряжение.\nВыполните его в системном диалоге и подключитесь снова.</string>
+
+    <!-- Терминал -->
+    <string name="terminal_title">Терминал</string>
+    <string name="terminal_send_hint">Команда или текст</string>
+    <string name="terminal_clear">Очистить</string>
+    <string name="terminal_newline">Перевод строки</string>
+    <string name="terminal_hex">Режим HEX</string>
+    <string name="terminal_gatt">Сервисы GATT</string>
+    <string name="terminal_connecting">Подключение…</string>
+    <string name="terminal_connected">Подключено</string>
+    <string name="terminal_connection_failed">Не удалось подключиться: %1$s</string>
+    <string name="terminal_connection_lost">Соединение потеряно: %1$s</string>
+    <string name="terminal_not_connected">Нет соединения</string>
+    <string name="terminal_services">Найденные сервисы</string>
+    <string name="terminal_hex_hint">HEX</string>
+    <string name="terminal_notifications">Уведомление в фоне</string>
+    <string name="terminal_no_device">Не выбран BLE-модуль</string>
+
+    <string name="about_title">О приложении</string>
+    <string name="about_message">Автоключ BLE — русский форк SimpleBluetoothLeTerminal (kai-morich, GPL-3.0).\n\nПриложение подключается к BLE-модулю центрального замка и отправляет заданные команды. Один профиль автомобиля можно перенести на другое устройство текстовым ключом.\n\nБлок замка держит только одно соединение, а фиксированные пакеты не защищены от повтора. Не оставляйте приложение подключённым без необходимости.\n\nИсходный код: github.com/DNikulshin/ble-car-key-ru</string>
 </resources>

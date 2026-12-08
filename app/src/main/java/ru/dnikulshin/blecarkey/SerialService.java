@@ -1,4 +1,4 @@
-package de.kai_morich.simple_bluetooth_le_terminal;
+package ru.dnikulshin.blecarkey;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -82,6 +82,11 @@ public class SerialService extends Service implements SerialListener {
      * Api
      */
     public void connect(SerialSocket socket) throws IOException {
+        // один модуль — одно соединение: старый сокет закрываем, иначе GATT остаётся висеть
+        if (this.socket != null && this.socket != socket) {
+            this.socket.disconnect();
+            this.socket = null;
+        }
         socket.connect(this);
         this.socket = socket;
         connected = true;
@@ -143,7 +148,7 @@ public class SerialService extends Service implements SerialListener {
 
     private void initNotification() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel nc = new NotificationChannel(Constants.NOTIFICATION_CHANNEL, "Background service", NotificationManager.IMPORTANCE_LOW);
+            NotificationChannel nc = new NotificationChannel(Constants.NOTIFICATION_CHANNEL, "Соединение с автомобилем", NotificationManager.IMPORTANCE_LOW);
             nc.setShowBadge(false);
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             nm.createNotificationChannel(nc);
@@ -172,10 +177,10 @@ public class SerialService extends Service implements SerialListener {
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(getResources().getColor(R.color.colorPrimary))
                 .setContentTitle(getResources().getString(R.string.app_name))
-                .setContentText(socket != null ? "Connected to "+socket.getName() : "Background Service")
+                .setContentText(socket != null ? "Подключено: " + socket.getName() : "Соединение активно")
                 .setContentIntent(restartPendingIntent)
                 .setOngoing(true)
-                .addAction(new NotificationCompat.Action(R.drawable.ic_clear_white_24dp, "Disconnect", disconnectPendingIntent));
+                .addAction(new NotificationCompat.Action(R.drawable.ic_clear_white_24dp, getString(R.string.notification_disconnect), disconnectPendingIntent));
         // @drawable/ic_notification created with Android Studio -> New -> Image Asset using @color/colorPrimaryDark as background color
         // Android < API 21 does not support vectorDrawables in notifications, so both drawables used here, are created as .png instead of .xml
         Notification notification = builder.build();

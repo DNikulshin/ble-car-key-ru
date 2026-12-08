@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<menu xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:android="http://schemas.android.com/apk/res/android">
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
         android:id="@+id/ble_scan"
-        android:title="SCAN"
+        android:title="@string/devices_scan"
         app:showAsAction="always" />
     <item
         android:id="@+id/ble_scan_stop"
-        android:title="STOP"
+        android:title="@string/devices_stop"
         app:showAsAction="always"
         android:visible="false" />
     <item
         android:id="@+id/bt_settings"
-        android:title="Bluetooth settings" />
+        android:title="@string/devices_bt_settings" />
 </menu>

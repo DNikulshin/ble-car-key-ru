@@ -1,23 +1,134 @@
-[![Codacy Badge](https://api.codacy.com/project/badge/Grade/3f9ba45b5c5449179150010659311f57)](https://www.codacy.com/manual/kai-morich/SimpleBluetoothLeTerminal?utm_source=github.com&amp;utm_medium=referral&amp;utm_content=kai-morich/SimpleBluetoothLeTerminal&amp;utm_campaign=Badge_Grade)
+# Автоключ BLE
 
-# SimpleBluetoothLeTerminal
+Русское Android-приложение для BLE-модуля автомобильного центрального замка: кнопки
+«Открыть», «Закрыть», «Багажник», «Поиск» и общий ключ доступа, который переносится
+на несколько телефонов.
 
-This Android app provides a line-oriented terminal / console for Bluetooth LE (4.x) devices implementing a custom serial profile
+Неофициальный форк [kai-morich/SimpleBluetoothLeTerminal](https://github.com/kai-morich/SimpleBluetoothLeTerminal):
+взят его BLE-стек (`SerialService` / `SerialSocket`) и терминал, сверху добавлены профиль
+автомобиля, кнопки команд, перенос ключа между устройствами и русский интерфейс.
+Лицензия та же — GPL-3.0, файлы изменены. Форк не связан с автором апстрима и им не одобрен.
 
-For an overview on Android BLE communication see 
-[Android Bluetooth LE Overview](https://developer.android.com/guide/topics/connectivity/bluetooth/ble-overview).
+| Гараж | Профиль | Список устройств |
+|---|---|---|
+| ![Гараж](docs/screenshots/garage.png) | ![Профиль](docs/screenshots/profile.png) | ![Устройства](docs/screenshots/devices.png) |
 
-In contrast to classic Bluetooth, there is no predefined serial profile for Bluetooth LE, 
-so each vendor uses GATT services with different service and characteristic UUIDs.
+> **Проверено не на машине.** Приложение собрано и проверено на эмуляторе Android 9 (API 28):
+> запуск, экран гаража, добавление профиля, импорт ключа, настройки, терминал. Реальный
+> BLE-обмен с блоком замка нужно проверять на своём блоке: у китайских модулей разные
+> UUID и пакеты команд, поэтому в профиле они редактируются.
 
-This app includes UUIDs for widely used serial profiles:
-- Nordic Semiconductor nRF51822  
-- Texas Instruments CC254x
-- Microchip RN4870/1
-- Telit Bluemod
+## Что умеет
 
-## Motivation
+- **Профиль автомобиля:** название, MAC-адрес модуля, UUID сервиса и характеристики записи,
+  необязательный UUID уведомлений, пакет авторизации, четыре команды.
+- **Четыре кнопки:** «Открыть», «Закрыть», «Багажник», «Поиск» — по нажатию приложение
+  подключается, отправляет команду и (по умолчанию) сразу отключается.
+- **Несколько автомобилей:** профили хранятся списком, активный выбирается на главном экране.
+- **Несколько телефонов:** профиль выгружается в текстовый ключ `BLCK1:…`, передаётся
+  мессенджером или копированием и импортируется на другом телефоне. Ключ можно прислать
+  прямо в приложение через «Поделиться».
+- **Разведка протокола:** терминал показывает найденные сервисы и характеристики GATT
+  (UUID, свойства, выбранную характеристику записи), принимает hex и текст, показывает
+  входящие уведомления.
+- **Автоопределение характеристики:** если UUID в профиле не заданы, приложение берёт
+  `FFE1` у сервиса `FFE0`, затем nRF UART, затем первую writable-характеристику.
 
-I got various requests asking for help with Android development or source code for my
-[Serial Bluetooth Terminal](https://play.google.com/store/apps/details?id=de.kai_morich.serial_bluetooth_terminal) app.
-Here you find a simplified version of my app.
+## Установка
+
+1. Скачайте APK из [релизов](https://github.com/DNikulshin/ble-car-key-ru/releases/latest)
+   (`ble-car-key-0.8.apk`).
+2. Установите на телефон (Android 5.0+, нужен Bluetooth LE). Play Protect может
+   предупредить о sideload — это ожидаемо.
+3. Разрешите доступ к Bluetooth (Android 12+) и уведомления (Android 13+).
+
+APK универсальный: в приложении нет нативных библиотек, отдельные сборки под
+`arm64-v8a` / `armeabi-v7a` / `x86_64` не нужны.
+
+## Как настроить под свой блок
+
+1. **Питание.** Подайте +12 В на блок замка.
+2. **Поиск.** В приложении: «Добавить авто» → «Сканировать». На Android 11 и ниже для
+   поиска нужна геолокация — системное требование BLE, приложение её не использует.
+   Ориентиры в списке: `CAR-BT`, `BT-LOCK`, `BLE-KEY`, `JDY-…`, `MLT-BT05` или устройство
+   без имени с сильным сигналом рядом с машиной. Выберите модуль и задайте название.
+3. **Проверка UUID.** Откройте «Терминал»: после подключения он печатает все сервисы и
+   характеристики. Типовые значения — сервис `0xFFE0`, запись `0xFFE1`
+   (они уже стоят в профиле). Если у блока другие — впишите их в «Настройки авто».
+4. **Команды.** По умолчанию стоят типовые пакеты `AA 01 01 55` (закрыть), `AA 01 02 55`
+   (открыть), `AA 01 03 55` (багажник), `AA 01 04 55` (поиск). Если блок их не понимает,
+   снимите свои: включите «Журнал трансляции Bluetooth HCI» в меню разработчика, нажмите
+   кнопки в старом китайском приложении, выгрузите `btsnoop_hci.log`, отфильтруйте в
+   Wireshark `btatt.opcode == 0x12 || btatt.opcode == 0x52` и посмотрите поле `Value`.
+   Эти байты впишите в профиль. Формат: hex-байты (`AA 01 01 55`) или текст (`OPEN`).
+5. **Авторизация.** Если блок требует PIN/ключ в первые секунды после подключения,
+   впишите пакет в поле «Пакет авторизации» — он уйдёт первым, до команды.
+
+## Несколько телефонов
+
+Блок ЦЗ принимает **только одно BLE-соединение**. Поэтому:
+
+- каждый телефон хранит свой профиль и подключается сам, когда другой не подключён;
+- профиль переносится ключом: «Ключ доступа» → «Передать» (или «Копировать») →
+  на втором телефоне «Импорт ключа» → вставить строку;
+- после команды приложение отключается (настройка «Отключаться после команды» включена
+  по умолчанию), чтобы не занимать модуль;
+- если машина не отвечает — закройте приложение на другом телефоне или выключите там Bluetooth.
+
+Ключ содержит MAC и команды, то есть фактически является ключом от машины. Передавайте
+его только тем, кому доверяете.
+
+## Ограничения и безопасность
+
+- Бюджетные блоки без криптографии принимают фиксированные пакеты: их можно перехватить
+  и повторить в радиусе 10–15 метров. Это свойство блока, приложение его не исправляет.
+- Приложение не шифрует и не хранит ключ в защищённом хранилище: профили лежат в
+  `SharedPreferences` приложения, резервное копирование отключено (`allowBackup=false`).
+- Не оставляйте приложение подключённым без необходимости: модуль расходует ток от АКБ.
+- Ток покоя исправного блока с BLE — примерно 15–35 мА (проверяется мультиметром).
+
+## Сборка
+
+Нужен JDK 17+ и Android SDK с платформой 36 (`compileSdk 36`, `minSdk 21`, `targetSdk 36`).
+
+```sh
+./gradlew assembleRelease      # app/build/outputs/apk/release/app-release.apk
+```
+
+Сборка в Docker (как собирался релиз 0.8):
+
+```sh
+docker run --rm -u 1001:1001 -v "$PWD":/work -w /work \
+  -v "$HOME/android-sdk":/android-sdk \
+  -e ANDROID_HOME=/android-sdk -e ANDROID_SDK_ROOT=/android-sdk \
+  -e GRADLE_USER_HOME=/tmp/gradle -e HOME=/tmp \
+  h3nc4/hypergesture-dev:34 \
+  sh -c './gradlew --no-daemon lintRelease assembleRelease'
+```
+
+Подпись: `keystore/ble-car-key.jks`, alias `ble-car-key`, пароль `blecarkey`
+(переопределяется переменной `KEYSTORE_PASSWORD`). Keystore лежит в репозитории, чтобы
+обновления ставились поверх без удаления приложения; для публичного распространения так
+делать не нужно — сгенерируйте свой и уберите пароль из репозитория.
+
+## Чем отличается от апстрима
+
+| Файл | Изменение |
+|---|---|
+| `CarProfile.java`, `ProfileStore.java` | профиль автомобиля (JSON в `SharedPreferences`), экспорт/импорт ключа `BLCK1:` |
+| `GarageFragment.java`, `ProfileEditDialog.java` | главный экран с кнопками и журналом, редактор профиля |
+| `SerialSocket.java` | UUID из профиля, автоопределение характеристики, необязательные уведомления, запись через API Android 13+, дамп сервисов |
+| `SerialService.java` | одно соединение на модуль (старый сокет закрывается), русское уведомление |
+| `DevicesFragment.java` | выбор модуля создаёт профиль автомобиля |
+| `TerminalFragment.java` | дамп GATT, русские статусы |
+| `MainActivity.java` | стартовый экран — гараж, приём ключа через «Поделиться», запрос разрешений |
+| `res/values/strings.xml` | весь интерфейс по-русски (язык по умолчанию — русский) |
+| `app/build.gradle` | `applicationId ru.dnikulshin.blecarkey`, `versionCode 8`, `versionName 0.8`, подпись релиза |
+
+BLE-стек (`SerialService`, очередь записи, MTU, foreground-уведомление) и терминал —
+из апстрима; спасибо Kai Morich.
+
+## Лицензия
+
+GPL-3.0, см. [LICENSE.txt](LICENSE.txt). Copyright (C) Kai Morich и участники апстрима;
+изменения форка — DNikulshin.

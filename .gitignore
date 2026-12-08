@@ -4,3 +4,7 @@
 /local.properties
 /app/build/
 /build/
+.emu/
+emu-test.log
+emu-crash.log
+*.apk

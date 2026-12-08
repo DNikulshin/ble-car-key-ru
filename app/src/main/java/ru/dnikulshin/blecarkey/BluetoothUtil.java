@@ -1,4 +1,4 @@
-package de.kai_morich.simple_bluetooth_le_terminal;
+package ru.dnikulshin.blecarkey;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
@@ -71,8 +71,8 @@ public class BluetoothUtil {
         final AlertDialog.Builder builder = new AlertDialog.Builder(fragment.getActivity());
         builder.setTitle(fragment.getString(R.string.bluetooth_permission_title));
         builder.setMessage(fragment.getString(R.string.bluetooth_permission_grant));
-        builder.setNegativeButton("Cancel", null);
-        builder.setPositiveButton("Continue", listener);
+        builder.setNegativeButton(android.R.string.cancel, null);
+        builder.setPositiveButton(android.R.string.ok, listener);
         builder.show();
     }
 
@@ -81,8 +81,8 @@ public class BluetoothUtil {
         final AlertDialog.Builder builder = new AlertDialog.Builder(fragment.getActivity());
         builder.setTitle(fragment.getString(R.string.bluetooth_permission_title));
         builder.setMessage(String.format(fragment.getString(R.string.bluetooth_permission_denied), s));
-        builder.setNegativeButton("Cancel", null);
-        builder.setPositiveButton("Settings", (dialog, which) ->
+        builder.setNegativeButton(android.R.string.cancel, null);
+        builder.setPositiveButton(R.string.action_settings, (dialog, which) ->
                 fragment.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:" + BuildConfig.APPLICATION_ID))));
         builder.show();

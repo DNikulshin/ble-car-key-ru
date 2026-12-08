@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/menu_add_car"
+        android:title="@string/menu_add_car"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_edit_car"
+        android:title="@string/menu_edit_car"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_share_key"
+        android:title="@string/menu_share_key"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_import_key"
+        android:title="@string/menu_import_key"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_terminal"
+        android:title="@string/menu_terminal"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_about"
+        android:title="@string/menu_about"
+        app:showAsAction="never" />
+</menu>
