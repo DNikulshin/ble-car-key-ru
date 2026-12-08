@@ -27,15 +27,31 @@ public class BluetoothUtil {
     static class Device implements Comparable<Device> {
         BluetoothDevice device;
         String name;
+        int rssi = Integer.MIN_VALUE;
+        int deviceType = BluetoothDevice.DEVICE_TYPE_UNKNOWN;
 
         @SuppressLint("MissingPermission")
         public Device(BluetoothDevice device) {
+            this(device, Integer.MIN_VALUE);
+        }
+
+        @SuppressLint("MissingPermission")
+        public Device(BluetoothDevice device, int rssi) {
             this.device = device;
-            this.name = device.getName();
+            this.rssi = rssi;
+            try {
+                this.name = device.getName();
+                this.deviceType = device.getType();
+            } catch (SecurityException e) {
+                this.name = null;
+                this.deviceType = BluetoothDevice.DEVICE_TYPE_UNKNOWN;
+            }
         }
 
         public BluetoothDevice getDevice() { return device; }
         public String getName() { return name; }
+        public int getRssi() { return rssi; }
+        public int getDeviceType() { return deviceType; }
 
         @Override
         public boolean equals(Object o) {

@@ -37,20 +37,19 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.ListFragment;
 
 import java.util.ArrayList;
-import java.util.Collections;
 
 /**
- * Список BLE-устройств: выбор модуля замка и создание профиля автомобиля.
+ * Поиск модуля замка: BLE-сканирование и классический поиск одновременно.
+ * В списке видно тип устройства (BLE / Classic) и уровень сигнала — по ним
+ * проще найти безымянный модуль, стоя у машины.
  */
 public class DevicesFragment extends ListFragment {
 
-    private enum ScanState {NONE, LE_SCAN, DISCOVERY, DISCOVERY_FINISHED}
+    private static final long SCAN_PERIOD = 12000;
 
-    private ScanState scanState = ScanState.NONE;
-    private static final long LE_SCAN_PERIOD = 10000;
-    private final Handler leScanStopHandler = new Handler();
+    private final Handler stopHandler = new Handler();
     private final ScanCallback leScanCallback;
-    private final Runnable leScanStopCallback;
+    private final Runnable stopCallback;
     private final BroadcastReceiver discoveryBroadcastReceiver;
     private final IntentFilter discoveryIntentFilter;
 
@@ -58,6 +57,7 @@ public class DevicesFragment extends ListFragment {
     private BluetoothAdapter bluetoothAdapter;
     private final ArrayList<BluetoothUtil.Device> listItems = new ArrayList<>();
     private ArrayAdapter<BluetoothUtil.Device> listAdapter;
+    private boolean scanning;
     ActivityResultLauncher<String[]> requestBluetoothPermissionLauncherForStartScan;
     ActivityResultLauncher<String> requestLocationPermissionLauncherForStartScan;
 
@@ -67,7 +67,14 @@ public class DevicesFragment extends ListFragment {
             public void onScanResult(int callbackType, ScanResult result) {
                 BluetoothDevice device = result.getDevice();
                 if (device != null && getActivity() != null)
-                    updateScan(device);
+                    updateScan(device, result.getRssi());
+            }
+
+            @Override
+            public void onScanFailed(int errorCode) {
+                if (getActivity() != null)
+                    getActivity().runOnUiThread(() -> setEmptyText(
+                            (CharSequence) (getString(R.string.devices_scan_failed) + " (" + errorCode + ")")));
             }
         };
         discoveryBroadcastReceiver = new BroadcastReceiver() {
@@ -76,19 +83,22 @@ public class DevicesFragment extends ListFragment {
             public void onReceive(Context context, Intent intent) {
                 if (BluetoothDevice.ACTION_FOUND.equals(intent.getAction())) {
                     BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
-                    if (device != null && device.getType() != BluetoothDevice.DEVICE_TYPE_CLASSIC && getActivity() != null)
-                        getActivity().runOnUiThread(() -> updateScan(device));
+                    short rssi = intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE);
+                    if (device != null && getActivity() != null)
+                        getActivity().runOnUiThread(() -> updateScan(device, rssi));
                 }
                 if (BluetoothAdapter.ACTION_DISCOVERY_FINISHED.equals(intent.getAction())) {
-                    scanState = ScanState.DISCOVERY_FINISHED;
-                    stopScan();
+                    // классический поиск завершился сам — BLE-скан продолжает работать до таймера
+                    if (getActivity() != null && bluetoothAdapter != null
+                            && bluetoothAdapter.getBluetoothLeScanner() == null)
+                        stopScan();
                 }
             }
         };
         discoveryIntentFilter = new IntentFilter();
         discoveryIntentFilter.addAction(BluetoothDevice.ACTION_FOUND);
         discoveryIntentFilter.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED);
-        leScanStopCallback = this::stopScan;
+        stopCallback = this::stopScan;
         requestBluetoothPermissionLauncherForStartScan = registerForActivityResult(
                 new ActivityResultContracts.RequestMultiplePermissions(),
                 granted -> BluetoothUtil.onPermissionsResult(this, granted, this::startScan));
@@ -126,7 +136,15 @@ public class DevicesFragment extends ListFragment {
                 if (deviceName == null || deviceName.isEmpty())
                     deviceName = getString(R.string.devices_unnamed);
                 text1.setText(deviceName);
-                text2.setText(device.getDevice().getAddress());
+                StringBuilder details = new StringBuilder(device.getDevice().getAddress());
+                if (device.getDeviceType() == BluetoothDevice.DEVICE_TYPE_CLASSIC)
+                    details.append("  ·  Classic");
+                else if (device.getDeviceType() == BluetoothDevice.DEVICE_TYPE_LE
+                        || device.getDeviceType() == BluetoothDevice.DEVICE_TYPE_DUAL)
+                    details.append("  ·  BLE");
+                if (device.getRssi() != Integer.MIN_VALUE && device.getRssi() != Short.MIN_VALUE)
+                    details.append("  ·  ").append(device.getRssi()).append(" dBm");
+                text2.setText(details.toString());
                 return view;
             }
         };
@@ -206,15 +224,13 @@ public class DevicesFragment extends ListFragment {
     }
 
     private void startScan() {
-        if (scanState != ScanState.NONE)
+        if (scanning)
             return;
-        ScanState nextScanState = ScanState.LE_SCAN;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (!BluetoothUtil.hasPermissions(this, requestBluetoothPermissionLauncherForStartScan))
                 return;
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             if (getActivity().checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                scanState = ScanState.NONE;
                 new AlertDialog.Builder(getActivity())
                         .setTitle(R.string.location_permission_title)
                         .setMessage(R.string.location_permission_grant)
@@ -233,14 +249,16 @@ public class DevicesFragment extends ListFragment {
                 locationEnabled |= locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
             } catch (Exception ignored) {
             }
-            if (!locationEnabled)
-                nextScanState = ScanState.DISCOVERY;
+            if (!locationEnabled) {
+                new AlertDialog.Builder(getActivity())
+                        .setTitle(R.string.location_services_title)
+                        .setMessage(R.string.location_services_message)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show();
+            }
         }
-        BluetoothLeScanner scanner = bluetoothAdapter.getBluetoothLeScanner();
-        if (scanner == null)
-            nextScanState = ScanState.DISCOVERY;
 
-        scanState = nextScanState;
+        scanning = true;
         listItems.clear();
         listAdapter.notifyDataSetChanged();
         setEmptyText(getString(R.string.devices_scanning));
@@ -248,49 +266,74 @@ public class DevicesFragment extends ListFragment {
             menu.findItem(R.id.ble_scan).setVisible(false);
             menu.findItem(R.id.ble_scan_stop).setVisible(true);
         }
-        if (scanState == ScanState.LE_SCAN) {
-            leScanStopHandler.postDelayed(leScanStopCallback, LE_SCAN_PERIOD);
+
+        BluetoothLeScanner scanner = bluetoothAdapter.getBluetoothLeScanner();
+        if (scanner != null) {
             new Thread(() -> scanner.startScan(leScanCallback), "startLeScan").start();
-        } else {
-            bluetoothAdapter.startDiscovery();
         }
+        try {
+            if (!bluetoothAdapter.isDiscovering())
+                bluetoothAdapter.startDiscovery();
+        } catch (Exception ignored) {
+        }
+        stopHandler.postDelayed(stopCallback, SCAN_PERIOD);
     }
 
     @SuppressLint("MissingPermission")
-    private void updateScan(BluetoothDevice device) {
-        if (scanState == ScanState.NONE)
+    private void updateScan(BluetoothDevice device, int rssi) {
+        if (!scanning)
             return;
-        BluetoothUtil.Device device2 = new BluetoothUtil.Device(device);
-        int pos = Collections.binarySearch(listItems, device2);
-        if (pos < 0) {
-            listItems.add(-pos - 1, device2);
-            listAdapter.notifyDataSetChanged();
+        String address = device.getAddress();
+        for (int i = 0; i < listItems.size(); i++) {
+            BluetoothUtil.Device existing = listItems.get(i);
+            if (existing.getDevice().getAddress().equals(address)) {
+                if (rssi != Integer.MIN_VALUE && rssi < 0)
+                    existing.rssi = rssi;
+                if (existing.name == null || existing.name.isEmpty()) {
+                    try {
+                        existing.name = device.getName();
+                    } catch (SecurityException ignored) {
+                    }
+                }
+                if (existing.deviceType == BluetoothDevice.DEVICE_TYPE_UNKNOWN
+                        && device.getType() != BluetoothDevice.DEVICE_TYPE_UNKNOWN)
+                    existing.deviceType = device.getType();
+                listAdapter.notifyDataSetChanged();
+                return;
+            }
         }
+        BluetoothUtil.Device item = new BluetoothUtil.Device(device, rssi);
+        int pos = 0;
+        while (pos < listItems.size() && listItems.get(pos).compareTo(item) < 0)
+            pos++;
+        listItems.add(pos, item);
+        listAdapter.notifyDataSetChanged();
     }
 
     @SuppressLint("MissingPermission")
     private void stopScan() {
-        if (scanState == ScanState.NONE)
+        if (!scanning)
             return;
-        setEmptyText(getString(R.string.devices_none_found));
+        scanning = false;
+        stopHandler.removeCallbacks(stopCallback);
         if (menu != null) {
             menu.findItem(R.id.ble_scan).setVisible(true);
             menu.findItem(R.id.ble_scan_stop).setVisible(false);
         }
-        switch (scanState) {
-            case LE_SCAN:
-                leScanStopHandler.removeCallbacks(leScanStopCallback);
-                BluetoothLeScanner scanner = bluetoothAdapter.getBluetoothLeScanner();
-                if (scanner != null)
-                    scanner.stopScan(leScanCallback);
-                break;
-            case DISCOVERY:
-                bluetoothAdapter.cancelDiscovery();
-                break;
-            default:
-                // already canceled
+        if (listItems.isEmpty())
+            setEmptyText(getString(R.string.devices_none_found));
+        BluetoothLeScanner scanner = bluetoothAdapter == null ? null : bluetoothAdapter.getBluetoothLeScanner();
+        if (scanner != null) {
+            try {
+                scanner.stopScan(leScanCallback);
+            } catch (Exception ignored) {
+            }
         }
-        scanState = ScanState.NONE;
+        try {
+            if (bluetoothAdapter != null && bluetoothAdapter.isDiscovering())
+                bluetoothAdapter.cancelDiscovery();
+        } catch (Exception ignored) {
+        }
     }
 
     @Override

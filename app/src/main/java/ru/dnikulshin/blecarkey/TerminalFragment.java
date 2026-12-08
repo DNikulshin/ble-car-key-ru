@@ -347,6 +347,15 @@ public class TerminalFragment extends Fragment implements ServiceConnection, Ser
 
     @Override
     public void onSerialConnectError(Exception e) {
+        // даже неудачное подключение часто успевает отдать список сервисов —
+        // это главные данные для настройки UUID своего блока
+        if (socket != null) {
+            String dump = socket.describeServices();
+            if (dump != null && !dump.contains("ещё не получены")) {
+                status(getString(R.string.terminal_services));
+                receive(dump);
+            }
+        }
         status(getString(R.string.terminal_connection_failed, String.valueOf(e.getMessage())));
         disconnect();
     }

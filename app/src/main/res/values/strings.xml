@@ -71,7 +71,7 @@
 
     <!-- Список устройств -->
     <string name="devices">Устройства Bluetooth LE</string>
-    <string name="devices_hint">Включите питание блока замка и нажмите «Сканировать»</string>
+    <string name="devices_hint">Включите питание блока замка и нажмите «Сканировать». Ищутся устройства BLE и классического Bluetooth; в строке видны тип и уровень сигнала</string>
     <string name="devices_scan">Сканировать</string>
     <string name="devices_stop">Стоп</string>
     <string name="devices_bt_settings">Настройки Bluetooth</string>
@@ -82,6 +82,9 @@
     <string name="devices_bluetooth_off">Bluetooth выключен</string>
     <string name="devices_ble_unsupported">Bluetooth LE не поддерживается</string>
     <string name="devices_scan_hint">Нажмите «Сканировать» для поиска</string>
+    <string name="devices_scan_failed">Не удалось запустить BLE-сканирование</string>
+    <string name="location_services_title">Геолокация выключена</string>
+    <string name="location_services_message">На Android 11 и ниже поиск Bluetooth работает только с включённой геолокацией. Приложение геоданные не использует.</string>
     <string name="add_car_title">Новое авто</string>
     <string name="add_car_name">Название автомобиля</string>
     <string name="add_car_done">Добавлено: %1$s</string>
