@@ -18,6 +18,10 @@
         android:title="@string/menu_import_key"
         app:showAsAction="never" />
     <item
+        android:id="@+id/menu_probe"
+        android:title="@string/menu_probe"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/menu_terminal"
         android:title="@string/menu_terminal"
         app:showAsAction="never" />

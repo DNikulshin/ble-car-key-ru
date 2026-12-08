@@ -24,6 +24,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -42,6 +43,34 @@ import java.util.List;
  * central lock accepts a single connection, so the socket is closed by default.
  */
 public class GarageFragment extends Fragment implements ServiceConnection, SerialListener {
+
+    /**
+     * Кандидаты для подбора команд: пары {подпись, полезная нагрузка}.
+     * Наборы взяты из типовых протоколов китайских BLE-блоков ЦЗ (см. docs/README).
+     */
+    private static final String[][] PROBE_CANDIDATES = {
+            {"AA 01 01 55", "AA 01 01 55"},
+            {"AA 01 02 55", "AA 01 02 55"},
+            {"AA 01 03 55", "AA 01 03 55"},
+            {"AA 01 04 55", "AA 01 04 55"},
+            {"FF 01 01 01", "FF 01 01 01"},
+            {"FF 01 02 02", "FF 01 02 02"},
+            {"FF 01 03 03", "FF 01 03 03"},
+            {"A1 01 00 00", "A1 01 00 00"},
+            {"A1 02 00 00", "A1 02 00 00"},
+            {"A1 03 00 00", "A1 03 00 00"},
+            {"01 (hex)", "01"},
+            {"02 (hex)", "02"},
+            {"03 (hex)", "03"},
+            {"«1» текстом", "1"},
+            {"«2» текстом", "2"},
+            {"«3» текстом", "3"},
+            {"OPEN", "OPEN"},
+            {"CLOSE", "CLOSE"},
+            {"TRUNK", "TRUNK"},
+            {"AA 55 01 00 00 00", "AA 55 01 00 00 00"},
+    };
+    private static final int PROBE_PAUSE_MS = 4000;
 
     private static final int CONNECT_TIMEOUT_MS = 12000;
     private static final int COMMAND_HOLD_MS = 900;
@@ -66,6 +95,8 @@ public class GarageFragment extends Fragment implements ServiceConnection, Seria
     private Runnable disconnectRunnable;
     private Runnable pendingServiceAction;
     private Runnable afterPermission;
+    private Runnable probeRunnable;
+    private int probeIndex;
 
     private TextView tvCarName, tvCarAddress, tvConnection, tvLog;
     private ActivityResultLauncher<String[]> permissionLauncher;
@@ -154,6 +185,7 @@ public class GarageFragment extends Fragment implements ServiceConnection, Seria
 
     @Override
     public void onStop() {
+        stopProbeWalk();
         if (service != null && !requireActivity().isChangingConfigurations())
             service.detach();
         if (ownsConnection)
@@ -227,6 +259,9 @@ public class GarageFragment extends Fragment implements ServiceConnection, Seria
             return true;
         } else if (id == R.id.menu_import_key) {
             importKeyDialog("");
+            return true;
+        } else if (id == R.id.menu_probe) {
+            showProbeDialog();
             return true;
         } else if (id == R.id.menu_terminal) {
             openTerminal();
@@ -531,6 +566,125 @@ public class GarageFragment extends Fragment implements ServiceConnection, Seria
     private void toast(String message) {
         if (isAdded())
             Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+    }
+
+    /*
+     * Подбор команд: отправляем кандидатов по одному и спрашиваем, что сделала машина.
+     */
+    private void showProbeDialog() {
+        CarProfile profile = store.selected();
+        if (profile == null || !profile.hasAddress()) {
+            toast(getString(R.string.probe_need_car));
+            addCar();
+            return;
+        }
+        String[] labels = new String[PROBE_CANDIDATES.length];
+        for (int i = 0; i < PROBE_CANDIDATES.length; i++)
+            labels[i] = (i + 1) + ".  " + PROBE_CANDIDATES[i][0];
+        View view = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_probe, null);
+        ListView listView = view.findViewById(R.id.lv_probe);
+        listView.setAdapter(new android.widget.ArrayAdapter<>(requireContext(),
+                android.R.layout.simple_list_item_1, labels));
+        final AlertDialog dialog = new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.probe_title)
+                .setView(view)
+                .setPositiveButton(R.string.probe_walk, (d, which) -> startProbeWalk())
+                .setNegativeButton(R.string.action_close, null)
+                .create();
+        listView.setOnItemClickListener((parent, itemView, position, id) -> {
+            dialog.dismiss();
+            probeOne(position);
+        });
+        dialog.show();
+    }
+
+    private void probeOne(int index) {
+        String payload = PROBE_CANDIDATES[index][1];
+        runCommand(getString(R.string.probe_label, index + 1), payload);
+        handler.postDelayed(() -> askAssign(payload), 2500);
+    }
+
+    private void askAssign(final String payload) {
+        if (!isAdded())
+            return;
+        final String[] slots = {
+                getString(R.string.btn_unlock),
+                getString(R.string.btn_lock),
+                getString(R.string.btn_trunk),
+                getString(R.string.btn_find),
+                getString(R.string.probe_no_effect)
+        };
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.probe_assign_title)
+                .setItems(slots, (dialog, which) -> {
+                    if (which < 0 || which > 3)
+                        return;
+                    CarProfile profile = store.selected();
+                    if (profile == null)
+                        return;
+                    switch (which) {
+                        case 0:
+                            profile.cmdUnlock = payload;
+                            break;
+                        case 1:
+                            profile.cmdLock = payload;
+                            break;
+                        case 2:
+                            profile.cmdTrunk = payload;
+                            break;
+                        default:
+                            profile.cmdFind = payload;
+                            break;
+                    }
+                    store.save(profile);
+                    refreshUi();
+                    log("Назначено: " + slots[which] + " = " + payload);
+                    toast(getString(R.string.probe_assigned, slots[which], payload));
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void startProbeWalk() {
+        final AlertDialog progress = new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.probe_walk_title)
+                .setMessage(getString(R.string.probe_walk_progress, 0, PROBE_CANDIDATES.length))
+                .setNegativeButton(R.string.probe_stop, (dialog, which) -> stopProbeWalk())
+                .setCancelable(false)
+                .create();
+        progress.show();
+        probeIndex = 0;
+        probeRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (!isAdded() || probeIndex >= PROBE_CANDIDATES.length) {
+                    if (progress.isShowing())
+                        progress.dismiss();
+                    probeRunnable = null;
+                    log(getString(R.string.probe_finished));
+                    return;
+                }
+                if (state != State.IDLE) { // предыдущая команда ещё идёт — подождать
+                    handler.postDelayed(this, 1000);
+                    return;
+                }
+                String[] candidate = PROBE_CANDIDATES[probeIndex];
+                progress.setMessage(getString(R.string.probe_walk_progress, probeIndex + 1, PROBE_CANDIDATES.length)
+                        + "\n" + candidate[0]);
+                runCommand(getString(R.string.probe_label, probeIndex + 1), candidate[1]);
+                probeIndex++;
+                handler.postDelayed(this, PROBE_PAUSE_MS);
+            }
+        };
+        handler.post(probeRunnable);
+    }
+
+    private void stopProbeWalk() {
+        if (probeRunnable != null) {
+            handler.removeCallbacks(probeRunnable);
+            probeRunnable = null;
+        }
+        log("Перебор команд остановлен");
     }
 
     /*

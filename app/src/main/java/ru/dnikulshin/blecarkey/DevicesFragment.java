@@ -351,7 +351,7 @@ public class DevicesFragment extends ListFragment {
 
         new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.add_car_title)
-                .setMessage(address)
+                .setMessage(address + "\n\n" + getString(R.string.add_car_hint))
                 .setView(editText)
                 .setPositiveButton(R.string.action_save, (dialog, which) -> {
                     String name = editText.getText().toString().trim();

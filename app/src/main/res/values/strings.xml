@@ -27,6 +27,7 @@
     <string name="menu_import_key">Импорт ключа</string>
     <string name="menu_terminal">Терминал</string>
     <string name="menu_about">О приложении</string>
+    <string name="menu_probe">Подбор команд</string>
 
     <!-- Настройки профиля -->
     <string name="profile_title">Настройки автомобиля</string>
@@ -88,6 +89,21 @@
     <string name="add_car_title">Новое авто</string>
     <string name="add_car_name">Название автомобиля</string>
     <string name="add_car_done">Добавлено: %1$s</string>
+    <string name="add_car_hint">Takara APP/402 (приложение SMART BT Control) и большинство китайских блоков используют UUID по умолчанию FFE0 / FFE1 — их менять не нужно. Команды кнопок подбираются в «Подбор команд».</string>
+
+    <!-- Подбор команд -->
+    <string name="probe_title">Подбор команд</string>
+    <string name="probe_message">Команды отправляются на машину по-настоящему: двери могут закрыться или открыться, багажник открыться. Держитесь в стороне от машины.\n\nНажмите одну команду — она уйдёт сразу, и приложение спросит, что сделала машина. Или «Перебрать все»: команды пойдут по очереди с паузой 4 секунды.</string>
+    <string name="probe_walk">Перебрать все</string>
+    <string name="probe_stop">Стоп</string>
+    <string name="probe_walk_title">Перебор команд</string>
+    <string name="probe_walk_progress">Отправлено %1$d из %2$d</string>
+    <string name="probe_label">проверка %1$d</string>
+    <string name="probe_assign_title">Что сделала машина?</string>
+    <string name="probe_no_effect">Ничего / не сработала</string>
+    <string name="probe_assigned">Команда «%1$s» = %2$s</string>
+    <string name="probe_finished">Перебор команд завершён. Нажмите ту, что сработала, и назначьте её кнопке.</string>
+    <string name="probe_need_car">Сначала добавьте авто и включите питание блока</string>
 
     <!-- Разрешения -->
     <string name="bluetooth_permission_title">Разрешение Bluetooth</string>
