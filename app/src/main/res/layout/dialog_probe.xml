@@ -18,7 +18,7 @@
     <ListView
         android:id="@+id/lv_probe"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="260dp"
         android:divider="?android:attr/listDivider"
         android:dividerHeight="1dp" />
 </LinearLayout>

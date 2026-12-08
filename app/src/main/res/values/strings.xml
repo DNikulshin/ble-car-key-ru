@@ -93,7 +93,7 @@
 
     <!-- Подбор команд -->
     <string name="probe_title">Подбор команд</string>
-    <string name="probe_message">Команды отправляются на машину по-настоящему: двери могут закрыться или открыться, багажник открыться. Держитесь в стороне от машины.\n\nНажмите одну команду — она уйдёт сразу, и приложение спросит, что сделала машина. Или «Перебрать все»: команды пойдут по очереди с паузой 4 секунды.</string>
+    <string name="probe_message">Команды уходят на машину по-настоящему: двери и багажник могут открыться. Держитесь в стороне.\n\nНажмите команду — она уйдёт сразу. «Перебрать все» отправляет их по очереди с паузой 4 с. Если блок требует авторизацию, заполните её в настройках авто.</string>
     <string name="probe_walk">Перебрать все</string>
     <string name="probe_stop">Стоп</string>
     <string name="probe_walk_title">Перебор команд</string>
@@ -104,6 +104,11 @@
     <string name="probe_assigned">Команда «%1$s» = %2$s</string>
     <string name="probe_finished">Перебор команд завершён. Нажмите ту, что сработала, и назначьте её кнопке.</string>
     <string name="probe_need_car">Сначала добавьте авто и включите питание блока</string>
+    <string name="probe_custom">Свои байты</string>
+    <string name="probe_custom_title">Своя команда</string>
+    <string name="probe_custom_hint">hex-байты (например «AA 01 02 55») или текст</string>
+    <string name="probe_custom_send">Отправить</string>
+    <string name="probe_custom_empty">Введите байты</string>
 
     <!-- Разрешения -->
     <string name="bluetooth_permission_title">Разрешение Bluetooth</string>

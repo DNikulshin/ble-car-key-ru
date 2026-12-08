@@ -589,6 +589,7 @@ public class GarageFragment extends Fragment implements ServiceConnection, Seria
                 .setTitle(R.string.probe_title)
                 .setView(view)
                 .setPositiveButton(R.string.probe_walk, (d, which) -> startProbeWalk())
+                .setNeutralButton(R.string.probe_custom, (d, which) -> showCustomCommandDialog())
                 .setNegativeButton(R.string.action_close, null)
                 .create();
         listView.setOnItemClickListener((parent, itemView, position, id) -> {
@@ -596,6 +597,30 @@ public class GarageFragment extends Fragment implements ServiceConnection, Seria
             probeOne(position);
         });
         dialog.show();
+    }
+
+    /**
+     * Отправка произвольной последовательности: пригодится, когда байты уже известны
+     * (например, сняты из HCI-лога официального приложения).
+     */
+    private void showCustomCommandDialog() {
+        final EditText editText = new EditText(requireContext());
+        editText.setHint(R.string.probe_custom_hint);
+        editText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.probe_custom_title)
+                .setView(editText)
+                .setPositiveButton(R.string.probe_custom_send, (dialog, which) -> {
+                    String payload = editText.getText().toString().trim();
+                    if (payload.isEmpty()) {
+                        toast(getString(R.string.probe_custom_empty));
+                        return;
+                    }
+                    runCommand(payload, payload);
+                    handler.postDelayed(() -> askAssign(payload), 2500);
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
     }
 
     private void probeOne(int index) {
